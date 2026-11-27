@@ -1,0 +1,1811 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ticket Counter — Answer to Sell (DSA Challenge #8)</title>
+  <style>
+    /* ==========================================================================
+       DESIGN TOKENS & RESET
+       Cartoon indie palette, chunky outlines, zero external assets/fonts.
+       ========================================================================== */
+    :root {
+      --ink: #2a1d2e;
+      --ink-soft: #594460;
+      --cream-top: #fff9eb;
+      --cream-mid: #ffe6bf;
+      --orange-edge: #ffbe78;
+      --card-bg: #fffdf8;
+      --purple-main: #7b4dff;
+      --purple-dark: #582ec9;
+      --purple-light: #a584ff;
+      --purple-trim: #ffd452;
+      --green: #38c976;
+      --green-dark: #219653;
+      --red: #ff5768;
+      --red-dark: #c92a3b;
+      --amber: #ffb020;
+      --blue: #4aa8ff;
+      --shadow-ink: 0 5px 0 var(--ink);
+      --shadow-ink-sm: 0 3px 0 var(--ink);
+      --font-cartoon: "Trebuchet MS", "Segoe UI", "Comic Sans MS", system-ui, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    body {
+      min-height: 100vh;
+      font-family: var(--font-cartoon);
+      color: var(--ink);
+      background: radial-gradient(circle at 50% 25%, var(--cream-top) 0%, var(--cream-mid) 52%, var(--orange-edge) 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      overflow-x: hidden;
+    }
+
+    /* ==========================================================================
+       MAIN GAME SHELL
+       ========================================================================== */
+    .game-shell {
+      position: relative;
+      width: 100%;
+      max-width: 1060px;
+      background: var(--card-bg);
+      border: 4px solid var(--ink);
+      border-radius: 28px;
+      box-shadow: 0 10px 0 var(--ink), 0 18px 36px rgba(42, 29, 46, 0.18);
+      padding: 18px 22px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* ==========================================================================
+       TOP HUD BAR
+       ========================================================================== */
+    .hud-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 12px;
+      border-bottom: 3px dashed #e7d5bc;
+    }
+
+    .brand-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-badge {
+      background: var(--purple-main);
+      color: #fff;
+      border: 3px solid var(--ink);
+      border-radius: 14px;
+      padding: 6px 11px;
+      font-size: 1.25rem;
+      box-shadow: var(--shadow-ink-sm);
+    }
+
+    .brand-text h1 {
+      font-size: 1.25rem;
+      font-weight: 900;
+      letter-spacing: -0.3px;
+      line-height: 1.1;
+    }
+
+    .brand-text span {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--ink-soft);
+    }
+
+    .hud-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .hud-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: #fff6e5;
+      border: 3px solid var(--ink);
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-weight: 800;
+      font-size: 0.95rem;
+      box-shadow: var(--shadow-ink-sm);
+    }
+
+    .hud-pill .pill-label {
+      color: var(--ink-soft);
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .hud-pill .pill-val {
+      font-size: 1.05rem;
+      font-weight: 900;
+    }
+
+    .pill-hearts { background: #ffe9ec; }
+    .pill-score  { background: #fff4c9; }
+    .pill-sold   { background: #e6ffef; }
+    .pill-line   { background: #e8f3ff; }
+
+    /* ==========================================================================
+       SCENE: TICKET COUNTER (LEFT) + FIFO CUSTOMER QUEUE (RIGHT)
+       ========================================================================== */
+    .stage {
+      position: relative;
+      background: linear-gradient(180deg, #dff3ff 0%, #f5fbff 66%, #f4dec0 66%, #e7c99f 100%);
+      border: 4px solid var(--ink);
+      border-radius: 22px;
+      padding: 18px 18px 16px;
+      min-height: 255px;
+      display: grid;
+      grid-template-columns: 205px 1fr;
+      gap: 18px;
+      align-items: end;
+      overflow: hidden;
+    }
+
+    /* Decorative background clouds */
+    .cloud {
+      position: absolute;
+      top: 16px;
+      background: rgba(255, 255, 255, 0.85);
+      border-radius: 999px;
+      height: 26px;
+      pointer-events: none;
+    }
+    .cloud-1 { left: 260px; width: 78px; }
+    .cloud-2 { right: 55px; top: 28px; width: 96px; height: 30px; }
+
+    /* ---- LEFT: PURPLE TICKET COUNTER & SELLER ---- */
+    .counter-zone {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      z-index: 2;
+    }
+
+    .tickets-sign {
+      background: var(--purple-trim);
+      color: var(--ink);
+      border: 3px solid var(--ink);
+      border-radius: 10px;
+      padding: 3px 14px;
+      font-weight: 900;
+      font-size: 0.88rem;
+      letter-spacing: 1.2px;
+      box-shadow: 0 3px 0 var(--ink);
+      margin-bottom: 6px;
+      transform: rotate(-2deg);
+    }
+
+    .booth-awning {
+      width: 182px;
+      height: 18px;
+      background: repeating-linear-gradient(
+        90deg,
+        var(--purple-main) 0 18px,
+        #fff 18px 36px
+      );
+      border: 3px solid var(--ink);
+      border-radius: 10px 10px 4px 4px;
+      z-index: 3;
+    }
+
+    /* Seller character inside counter window */
+    .seller-window {
+      width: 158px;
+      height: 82px;
+      background: #3a2359;
+      border-left: 3px solid var(--ink);
+      border-right: 3px solid var(--ink);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      padding-top: 8px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .seller-avatar {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transform: translateY(4px);
+    }
+
+    .seller-head {
+      width: 44px;
+      height: 44px;
+      background: #ffd3a8;
+      border: 3px solid var(--ink);
+      border-radius: 50%;
+      position: relative;
+      z-index: 2;
+    }
+
+    /* Cute seller cap */
+    .seller-cap {
+      position: absolute;
+      top: -9px;
+      left: 2px;
+      width: 34px;
+      height: 15px;
+      background: var(--purple-trim);
+      border: 3px solid var(--ink);
+      border-radius: 12px 12px 3px 3px;
+    }
+
+    .seller-eyes {
+      position: absolute;
+      top: 18px;
+      left: 9px;
+      width: 20px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .seller-eyes span {
+      width: 5px;
+      height: 6px;
+      background: var(--ink);
+      border-radius: 50%;
+    }
+
+    .seller-smile {
+      position: absolute;
+      bottom: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 14px;
+      height: 7px;
+      border-bottom: 3px solid var(--ink);
+      border-radius: 0 0 10px 10px;
+    }
+
+    .seller-torso {
+      width: 58px;
+      height: 26px;
+      background: var(--purple-light);
+      border: 3px solid var(--ink);
+      border-radius: 18px 18px 0 0;
+      margin-top: -6px;
+    }
+
+    .counter-desk {
+      width: 190px;
+      height: 66px;
+      background: linear-gradient(180deg, var(--purple-main) 0%, var(--purple-dark) 100%);
+      border: 3px solid var(--ink);
+      border-radius: 14px;
+      box-shadow: var(--shadow-ink);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      padding: 6px;
+    }
+
+    .counter-ledge {
+      position: absolute;
+      top: -8px;
+      width: 198px;
+      height: 14px;
+      background: var(--purple-light);
+      border: 3px solid var(--ink);
+      border-radius: 8px;
+    }
+
+    .seller-label {
+      margin-top: 8px;
+      background: #fff;
+      color: var(--ink);
+      border: 2.5px solid var(--ink);
+      border-radius: 999px;
+      padding: 2px 10px;
+      font-size: 0.72rem;
+      font-weight: 900;
+      letter-spacing: 0.5px;
+    }
+
+    /* ---- RIGHT: CUSTOMER QUEUE LANE ---- */
+    .queue-zone {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      gap: 10px;
+      z-index: 2;
+      min-width: 0;
+    }
+
+    /* Prominent Anger Meter above the front customer */
+    .front-anger-panel {
+      align-self: flex-start;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: #fff;
+      border: 3px solid var(--ink);
+      border-radius: 14px;
+      padding: 6px 12px;
+      box-shadow: var(--shadow-ink-sm);
+      min-width: 250px;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .front-anger-panel.is-hidden {
+      opacity: 0;
+      transform: translateY(-6px);
+      pointer-events: none;
+    }
+
+    .anger-emoji {
+      font-size: 1.25rem;
+      line-height: 1;
+    }
+
+    .anger-track-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .anger-label-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      font-weight: 900;
+      text-transform: uppercase;
+    }
+
+    .anger-track {
+      width: 100%;
+      height: 12px;
+      background: #f0e6dc;
+      border: 2.5px solid var(--ink);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    /* IMPORTANT: Animate ONLY transform (scaleX) to avoid layout thrash */
+    .anger-fill {
+      width: 100%;
+      height: 100%;
+      background: var(--green);
+      transform-origin: left center;
+      transform: scaleX(0);
+      transition: transform 0.1s linear;
+    }
+
+    .anger-fill.warn { background: var(--amber); }
+    .anger-fill.danger { background: var(--red); }
+
+    /* Customer Line Container */
+    .queue-line {
+      display: flex;
+      align-items: flex-end;
+      gap: 12px;
+      min-height: 132px;
+      padding: 12px 6px 4px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .queue-line::-webkit-scrollbar { display: none; }
+
+    /* Individual Customer Avatar Card */
+    .customer-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      flex-shrink: 0;
+      width: 74px;
+      transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.25s ease;
+    }
+
+    /* Front customer being served: slightly lifted and forward */
+    .customer-card.is-front {
+      transform: translateY(-12px) scale(1.1);
+      z-index: 4;
+    }
+
+    .customer-card.leaving-happy {
+      transform: translate(-28px, -26px) scale(0.85);
+      opacity: 0;
+    }
+
+    .customer-card.leaving-angry {
+      transform: translate(18px, -22px) rotate(8deg) scale(0.9);
+      opacity: 0;
+    }
+
+    .customer-tag {
+      font-size: 0.68rem;
+      font-weight: 900;
+      background: #fff;
+      border: 2px solid var(--ink);
+      border-radius: 999px;
+      padding: 1px 7px;
+      margin-bottom: 4px;
+    }
+
+    .customer-card.is-front .customer-tag {
+      background: var(--purple-trim);
+    }
+
+    /* Cute circle head + rounded body */
+    .cust-head {
+      width: 44px;
+      height: 44px;
+      border: 3px solid var(--ink);
+      border-radius: 50%;
+      position: relative;
+      z-index: 2;
+      box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.08);
+    }
+
+    .cust-hair {
+      position: absolute;
+      top: -6px;
+      left: 5px;
+      width: 28px;
+      height: 12px;
+      border: 2.5px solid var(--ink);
+      border-radius: 12px 12px 4px 4px;
+    }
+
+    .cust-eyes {
+      position: absolute;
+      top: 17px;
+      left: 9px;
+      width: 20px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .cust-eyes span {
+      width: 5px;
+      height: 6px;
+      background: var(--ink);
+      border-radius: 50%;
+    }
+
+    .cust-brows {
+      position: absolute;
+      top: 12px;
+      left: 8px;
+      width: 22px;
+      display: flex;
+      justify-content: space-between;
+      opacity: 0;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .cust-brows span {
+      width: 8px;
+      height: 3px;
+      background: var(--ink);
+      border-radius: 2px;
+    }
+
+    .customer-card.mood-angry .cust-brows {
+      opacity: 1;
+    }
+    .customer-card.mood-angry .cust-brows span:first-child { transform: rotate(22deg); }
+    .customer-card.mood-angry .cust-brows span:last-child { transform: rotate(-22deg); }
+
+    .cust-mouth {
+      position: absolute;
+      bottom: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 12px;
+      height: 6px;
+      border-bottom: 3px solid var(--ink);
+      border-radius: 0 0 8px 8px;
+    }
+
+    .customer-card.mood-warn .cust-mouth {
+      width: 10px;
+      height: 3px;
+      border-bottom: none;
+      background: var(--ink);
+      border-radius: 2px;
+      bottom: 9px;
+    }
+
+    .customer-card.mood-angry .cust-mouth {
+      border-bottom: none;
+      border-top: 3px solid var(--ink);
+      border-radius: 8px 8px 0 0;
+      bottom: 6px;
+    }
+
+    .cust-body {
+      width: 52px;
+      height: 30px;
+      border: 3px solid var(--ink);
+      border-radius: 20px 20px 10px 10px;
+      margin-top: -6px;
+      box-shadow: 0 3px 0 var(--ink);
+    }
+
+    /* Small anger bar underneath every customer */
+    .mini-anger-bar {
+      width: 54px;
+      height: 7px;
+      background: #efe2d4;
+      border: 2px solid var(--ink);
+      border-radius: 999px;
+      margin-top: 6px;
+      overflow: hidden;
+    }
+
+    .mini-anger-fill {
+      width: 100%;
+      height: 100%;
+      background: var(--green);
+      transform-origin: left center;
+      transform: scaleX(0);
+      transition: transform 0.1s linear;
+    }
+
+    .mini-anger-fill.warn { background: var(--amber); }
+    .mini-anger-fill.danger { background: var(--red); }
+
+    /* On-screen DSA FIFO Queue indicator bar */
+    .dsa-queue-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.9);
+      border: 2.5px solid var(--ink);
+      border-radius: 12px;
+      padding: 6px 12px;
+      font-size: 0.78rem;
+      font-weight: 800;
+    }
+
+    .dsa-badge {
+      background: #efe7ff;
+      color: var(--purple-dark);
+      border: 2px solid var(--ink);
+      border-radius: 8px;
+      padding: 2px 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.74rem;
+    }
+
+    .queue-readout {
+      color: var(--ink-soft);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.75rem;
+    }
+
+    /* ==========================================================================
+       SPEECH BUBBLE & ANSWER BUTTONS
+       ========================================================================== */
+    .qa-section {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .speech-bubble {
+      position: relative;
+      background: #fff;
+      border: 4px solid var(--ink);
+      border-radius: 22px;
+      padding: 16px 20px;
+      box-shadow: var(--shadow-ink);
+      transition: transform 0.2s ease, opacity 0.2s ease;
+    }
+
+    /* Speech bubble tail pointing up toward the front customer */
+    .speech-bubble::before {
+      content: "";
+      position: absolute;
+      top: -19px;
+      left: 268px;
+      width: 0;
+      height: 0;
+      border-left: 14px solid transparent;
+      border-right: 14px solid transparent;
+      border-bottom: 18px solid var(--ink);
+    }
+
+    .speech-bubble::after {
+      content: "";
+      position: absolute;
+      top: -13px;
+      left: 272px;
+      width: 0;
+      height: 0;
+      border-left: 10px solid transparent;
+      border-right: 10px solid transparent;
+      border-bottom: 14px solid #fff;
+    }
+
+    .bubble-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+
+    .topic-pill {
+      display: inline-block;
+      background: #e8f3ff;
+      color: #1d5ca8;
+      border: 2px solid var(--ink);
+      border-radius: 999px;
+      padding: 2px 10px;
+      font-size: 0.75rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .question-text {
+      font-size: 1.15rem;
+      font-weight: 800;
+      line-height: 1.38;
+      color: var(--ink);
+    }
+
+    .answers-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .answer-btn {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-align: left;
+      font-family: var(--font-cartoon);
+      font-size: 0.98rem;
+      font-weight: 800;
+      color: var(--ink);
+      background: #fffaf0;
+      border: 3.5px solid var(--ink);
+      border-radius: 16px;
+      padding: 14px 16px;
+      box-shadow: var(--shadow-ink);
+      cursor: pointer;
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+
+    .answer-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      background: #fff2d6;
+    }
+
+    .answer-btn:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 var(--ink);
+    }
+
+    .answer-btn:disabled {
+      cursor: default;
+      opacity: 0.92;
+    }
+
+    .opt-key {
+      flex-shrink: 0;
+      width: 30px;
+      height: 30px;
+      border-radius: 10px;
+      background: var(--purple-trim);
+      border: 2.5px solid var(--ink);
+      display: grid;
+      place-items: center;
+      font-weight: 900;
+      font-size: 0.9rem;
+    }
+
+    /* Correct / Wrong feedback animations (transform & opacity only) */
+    .answer-btn.is-correct {
+      background: #c8f7dc;
+      border-color: var(--green-dark);
+      animation: btnPop 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .answer-btn.is-wrong {
+      background: #ffd4d9;
+      border-color: var(--red-dark);
+      animation: btnShake 0.36s ease;
+    }
+
+    @keyframes btnPop {
+      0%   { transform: scale(1); }
+      45%  { transform: scale(1.045); }
+      100% { transform: scale(1); }
+    }
+
+    @keyframes btnShake {
+      0%, 100% { transform: translateX(0); }
+      20%      { transform: translateX(-7px); }
+      40%      { transform: translateX(7px); }
+      60%      { transform: translateX(-5px); }
+      80%      { transform: translateX(5px); }
+    }
+
+    /* ==========================================================================
+       TOAST MESSAGE
+       ========================================================================== */
+    .toast {
+      position: absolute;
+      top: 76px;
+      left: 50%;
+      transform: translate(-50%, -14px) scale(0.92);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 30;
+      background: #fff;
+      border: 3.5px solid var(--ink);
+      border-radius: 999px;
+      padding: 8px 20px;
+      font-weight: 900;
+      font-size: 1rem;
+      box-shadow: var(--shadow-ink);
+      transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translate(-50%, 0) scale(1);
+    }
+
+    .toast.toast-good  { background: #c9f9dc; }
+    .toast.toast-bad   { background: #ffd8dd; }
+    .toast.toast-angry { background: #ffe0b8; }
+
+    /* ==========================================================================
+       START & END OVERLAYS
+       ========================================================================== */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(42, 29, 46, 0.56);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 50;
+      opacity: 1;
+      transition: opacity 0.22s ease;
+    }
+
+    .overlay.is-hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 490px;
+      background: var(--card-bg);
+      border: 4px solid var(--ink);
+      border-radius: 26px;
+      box-shadow: 0 10px 0 var(--ink);
+      padding: 26px 26px 24px;
+      text-align: center;
+      transform: scale(1);
+      transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .overlay.is-hidden .modal-card {
+      transform: scale(0.92);
+    }
+
+    .modal-icon {
+      font-size: 2.7rem;
+      margin-bottom: 6px;
+    }
+
+    .modal-card h2 {
+      font-size: 1.65rem;
+      font-weight: 900;
+      margin-bottom: 8px;
+    }
+
+    .modal-subtitle {
+      color: var(--ink-soft);
+      font-weight: 700;
+      font-size: 0.96rem;
+      line-height: 1.45;
+      margin-bottom: 16px;
+    }
+
+    .rules-list {
+      text-align: left;
+      background: #fff6e6;
+      border: 3px solid var(--ink);
+      border-radius: 16px;
+      padding: 12px 16px;
+      margin-bottom: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.88rem;
+      font-weight: 700;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .stat-box {
+      background: #fff6e6;
+      border: 3px solid var(--ink);
+      border-radius: 16px;
+      padding: 10px 8px;
+    }
+
+    .stat-box .stat-num {
+      font-size: 1.4rem;
+      font-weight: 900;
+    }
+
+    .stat-box .stat-lbl {
+      font-size: 0.74rem;
+      font-weight: 800;
+      color: var(--ink-soft);
+      text-transform: uppercase;
+    }
+
+    .primary-btn {
+      font-family: var(--font-cartoon);
+      font-size: 1.08rem;
+      font-weight: 900;
+      color: #fff;
+      background: var(--purple-main);
+      border: 3.5px solid var(--ink);
+      border-radius: 16px;
+      padding: 13px 28px;
+      box-shadow: var(--shadow-ink);
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+
+    .primary-btn:hover {
+      transform: translateY(-2px);
+      background: #875dff;
+    }
+
+    .primary-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 var(--ink);
+    }
+
+    /* ==========================================================================
+       RESPONSIVE ADJUSTMENTS
+       ========================================================================== */
+    @media (max-width: 780px) {
+      .stage {
+        grid-template-columns: 1fr;
+        justify-items: center;
+      }
+      .queue-zone {
+        width: 100%;
+      }
+      .speech-bubble::before,
+      .speech-bubble::after {
+        left: 48px;
+      }
+      .answers-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="game-shell" aria-label="Ticket Counter DSA Game">
+    <!-- TOP HUD PILLS -->
+    <header class="hud-bar">
+      <div class="brand-title">
+        <div class="brand-badge" aria-hidden="true">🎟️</div>
+        <div class="brand-text">
+          <h1>Ticket Counter — Answer to Sell</h1>
+          <span>DSA Game Challenge #8 • FIFO Queue Edition</span>
+        </div>
+      </div>
+
+      <div class="hud-pills">
+        <div class="hud-pill pill-hearts" title="Remaining lives">
+          <span>❤️</span>
+          <span class="pill-label">Hearts</span>
+          <span class="pill-val" id="hud-hearts">3</span>
+        </div>
+        <div class="hud-pill pill-score" title="Total score">
+          <span>⭐</span>
+          <span class="pill-label">Score</span>
+          <span class="pill-val" id="hud-score">0</span>
+        </div>
+        <div class="hud-pill pill-sold" title="Tickets sold">
+          <span>🎟️</span>
+          <span class="pill-label">Sold</span>
+          <span class="pill-val" id="hud-sold">0</span>
+        </div>
+        <div class="hud-pill pill-line" title="Customers remaining">
+          <span>👥</span>
+          <span class="pill-label">In line</span>
+          <span class="pill-val" id="hud-line">8</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- TOAST FEEDBACK -->
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <!-- CARTOON STAGE: PURPLE TICKET COUNTER + FIFO QUEUE LINE -->
+    <section class="stage" aria-label="Ticket Counter Scene">
+      <div class="cloud cloud-1" aria-hidden="true"></div>
+      <div class="cloud cloud-2" aria-hidden="true"></div>
+
+      <!-- LEFT SIDE: PURPLE TICKET COUNTER -->
+      <div class="counter-zone">
+        <div class="tickets-sign">TICKETS</div>
+        <div class="booth-awning" aria-hidden="true"></div>
+        <div class="seller-window">
+          <div class="seller-avatar" aria-label="You, the ticket seller">
+            <div class="seller-head">
+              <div class="seller-cap"></div>
+              <div class="seller-eyes"><span></span><span></span></div>
+              <div class="seller-smile"></div>
+            </div>
+            <div class="seller-torso"></div>
+          </div>
+        </div>
+        <div class="counter-desk">
+          <div class="counter-ledge" aria-hidden="true"></div>
+          <div class="seller-label">YOU (SELLER)</div>
+        </div>
+      </div>
+
+      <!-- RIGHT SIDE: ANGER METER + CUSTOMER QUEUE -->
+      <div class="queue-zone">
+        <div class="front-anger-panel is-hidden" id="front-anger-panel">
+          <span class="anger-emoji" id="anger-emoji" aria-hidden="true">😊</span>
+          <div class="anger-track-wrap">
+            <div class="anger-label-row">
+              <span id="front-customer-name">Customer #1 Anger</span>
+              <span id="anger-pct">0%</span>
+            </div>
+            <div class="anger-track">
+              <div class="anger-fill" id="anger-fill"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="queue-line" id="queue-line" aria-label="Customer FIFO Queue"></div>
+
+        <!-- LIVE DSA QUEUE VISUALIZATION -->
+        <div class="dsa-queue-bar">
+          <div>
+            <span class="dsa-badge">FIFO QUEUE</span>
+            <span class="dsa-badge">enqueue(): push()</span>
+            <span class="dsa-badge">dequeue(): shift()</span>
+          </div>
+          <div class="queue-readout" id="queue-readout">FRONT → [] ← REAR</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SPEECH BUBBLE + 4 SHUFFLED ANSWER BUTTONS -->
+    <section class="qa-section" aria-label="Question and Answers">
+      <div class="speech-bubble">
+        <div class="bubble-meta">
+          <span class="topic-pill" id="question-topic">DSA</span>
+          <span class="queue-readout" id="question-counter">Question 1</span>
+        </div>
+        <p class="question-text" id="question-text">Press Start to open the ticket counter!</p>
+      </div>
+
+      <div class="answers-grid" id="answers-grid">
+        <button class="answer-btn" type="button" data-idx="0" disabled>
+          <span class="opt-key">A</span><span class="opt-text">—</span>
+        </button>
+        <button class="answer-btn" type="button" data-idx="1" disabled>
+          <span class="opt-key">B</span><span class="opt-text">—</span>
+        </button>
+        <button class="answer-btn" type="button" data-idx="2" disabled>
+          <span class="opt-key">C</span><span class="opt-text">—</span>
+        </button>
+        <button class="answer-btn" type="button" data-idx="3" disabled>
+          <span class="opt-key">D</span><span class="opt-text">—</span>
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- START OVERLAY -->
+  <div class="overlay" id="start-overlay" role="dialog" aria-modal="true" aria-labelledby="start-title">
+    <div class="modal-card">
+      <div class="modal-icon" aria-hidden="true">🎟️😄</div>
+      <h2 id="start-title">Welcome to the Ticket Counter!</h2>
+      <p class="modal-subtitle">
+        8 eager customers are lined up in a strict <strong>FIFO Queue</strong>.
+        Answer each customer's Data Structures &amp; Algorithms question before their anger hits 100%!
+      </p>
+      <div class="rules-list">
+        <div>✅ <strong>Correct answer:</strong> +100 ⭐, +1 🎟️ sold, customer leaves happy (DEQUEUE).</div>
+        <div>❌ <strong>Wrong answer:</strong> +22% anger, brief answer peek, then retry!</div>
+        <div>😡 <strong>100% anger:</strong> Customer storms off, lose 1 ❤️ heart (DEQUEUE).</div>
+        <div>🏆 <strong>Win:</strong> Serve all 8 customers before running out of hearts!</div>
+      </div>
+      <button class="primary-btn" id="start-btn" type="button">Open Ticket Counter!</button>
+    </div>
+  </div>
+
+  <!-- END OVERLAY -->
+  <div class="overlay is-hidden" id="end-overlay" role="dialog" aria-modal="true" aria-labelledby="end-title">
+    <div class="modal-card">
+      <div class="modal-icon" id="end-icon" aria-hidden="true">🏆</div>
+      <h2 id="end-title">Shift Complete!</h2>
+      <p class="modal-subtitle" id="end-subtitle">Every customer in the FIFO queue was served!</p>
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-num" id="end-score">0</div>
+          <div class="stat-lbl">Final Score</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num" id="end-sold">0</div>
+          <div class="stat-lbl">Tickets Sold</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num" id="end-hearts">0</div>
+          <div class="stat-lbl">Hearts Left</div>
+        </div>
+      </div>
+      <button class="primary-btn" id="restart-btn" type="button">Play Again</button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* ========================================================================
+         1. CORE DSA STRUCTURE #1: STRICT FIFO QUEUE
+         Uses array.push() at the REAR for enqueue() and array.shift() from
+         the FRONT for dequeue().
+         ======================================================================== */
+      class CustomerQueue {
+        constructor() {
+          this.items = [];
+        }
+
+        /** Adds a customer to the REAR of the queue using Array.prototype.push(). */
+        enqueue(customer) {
+          this.items.push(customer);
+        }
+
+        /** Removes and returns the FRONT customer using Array.prototype.shift(). */
+        dequeue() {
+          if (this.isEmpty()) return null;
+          return this.items.shift();
+        }
+
+        isEmpty() {
+          return this.items.length === 0;
+        }
+
+        get length() {
+          return this.items.length;
+        }
+
+        toArray() {
+          return this.items;
+        }
+      }
+
+      /* ========================================================================
+         2. CORE DSA STRUCTURE #2: QUESTION BANK ARRAY ({ q, options[], answer })
+         16 questions covering stack, queue, array, sorting, binary search,
+         priority queue / heap, graph, BFS (queue), DFS (stack), adjacency list.
+         ======================================================================== */
+      const QUESTION_BANK = [
+        {
+          topic: "Queue",
+          q: "Which ordering principle does a Queue follow when adding at the rear and removing from the front?",
+          options: [
+            "First In, First Out (FIFO)",
+            "Last In, First Out (LIFO)",
+            "Random Priority Access",
+            "Smallest Value First"
+          ],
+          answer: "First In, First Out (FIFO)"
+        },
+        {
+          topic: "Queue (JS)",
+          q: "In JavaScript, which pair of Array methods implements a FIFO Queue's enqueue and dequeue?",
+          options: [
+            "push() at rear, shift() from front",
+            "push() at rear, pop() from rear",
+            "unshift() at front, pop() from rear",
+            "slice() and splice()"
+          ],
+          answer: "push() at rear, shift() from front"
+        },
+        {
+          topic: "Stack",
+          q: "A Stack always removes the most recently inserted element first. What is this discipline called?",
+          options: [
+            "Last In, First Out (LIFO)",
+            "First In, First Out (FIFO)",
+            "Level-Order Traversal",
+            "Breadth-First Ordering"
+          ],
+          answer: "Last In, First Out (LIFO)"
+        },
+        {
+          topic: "Array",
+          q: "What is the time complexity of reading an element by index (e.g., arr[5]) in a standard Array?",
+          options: [
+            "O(1) constant time",
+            "O(log n) logarithmic time",
+            "O(n) linear time",
+            "O(n log n) time"
+          ],
+          answer: "O(1) constant time"
+        },
+        {
+          topic: "Binary Search",
+          q: "What condition MUST hold before you can run Binary Search on an array?",
+          options: [
+            "The array must be sorted",
+            "All values must be positive integers",
+            "The array length must be a power of 2",
+            "The array must be stored as a linked list"
+          ],
+          answer: "The array must be sorted"
+        },
+        {
+          topic: "Binary Search",
+          q: "What is the worst-case time complexity of Binary Search on a sorted array of n items?",
+          options: [
+            "O(log n)",
+            "O(1)",
+            "O(n)",
+            "O(n²)"
+          ],
+          answer: "O(log n)"
+        },
+        {
+          topic: "Sorting",
+          q: "Which comparison sorting algorithm guarantees O(n log n) worst-case time using divide-and-conquer?",
+          options: [
+            "Merge Sort",
+            "Bubble Sort",
+            "Insertion Sort",
+            "Selection Sort"
+          ],
+          answer: "Merge Sort"
+        },
+        {
+          topic: "Sorting",
+          q: "Which sorting algorithm repeatedly swaps adjacent out-of-order items and takes O(n²) in the worst case?",
+          options: [
+            "Bubble Sort",
+            "Merge Sort",
+            "Counting Sort",
+            "Radix Sort"
+          ],
+          answer: "Bubble Sort"
+        },
+        {
+          topic: "Priority Queue / Heap",
+          q: "Which data structure most commonly implements a Priority Queue so the top-priority item stays at the root?",
+          options: [
+            "Binary Heap",
+            "Circular Queue",
+            "Doubly Linked List",
+            "Adjacency Matrix"
+          ],
+          answer: "Binary Heap"
+        },
+        {
+          topic: "Heap",
+          q: "In a Binary Min-Heap containing n elements, what is the worst-case time complexity to insert a new value?",
+          options: [
+            "O(log n)",
+            "O(1)",
+            "O(n)",
+            "O(n²)"
+          ],
+          answer: "O(log n)"
+        },
+        {
+          topic: "Graph",
+          q: "What are the two fundamental building blocks that define a Graph?",
+          options: [
+            "Vertices (nodes) and Edges",
+            "Keys and Hash Buckets",
+            "Heads and Tails",
+            "Rows and Pivots"
+          ],
+          answer: "Vertices (nodes) and Edges"
+        },
+        {
+          topic: "BFS (Queue)",
+          q: "Which data structure does Breadth-First Search (BFS) use to explore a graph level by level?",
+          options: [
+            "Queue",
+            "Stack",
+            "Max-Heap",
+            "Binary Search Tree"
+          ],
+          answer: "Queue"
+        },
+        {
+          topic: "DFS (Stack)",
+          q: "Which data structure does an iterative Depth-First Search (DFS) use to track nodes to visit?",
+          options: [
+            "Stack",
+            "Queue",
+            "Priority Queue",
+            "Hash Table"
+          ],
+          answer: "Stack"
+        },
+        {
+          topic: "BFS",
+          q: "In an unweighted graph, which traversal guarantees finding the shortest path (fewest edges) from a start node?",
+          options: [
+            "Breadth-First Search (BFS)",
+            "Depth-First Search (DFS)",
+            "Pre-order Traversal",
+            "Topological Sort"
+          ],
+          answer: "Breadth-First Search (BFS)"
+        },
+        {
+          topic: "Adjacency List",
+          q: "What is the space complexity of an Adjacency List for a graph with V vertices and E edges?",
+          options: [
+            "O(V + E)",
+            "O(V²)",
+            "O(E²)",
+            "O(V log V)"
+          ],
+          answer: "O(V + E)"
+        },
+        {
+          topic: "Adjacency List",
+          q: "Why is an Adjacency List usually preferred over an Adjacency Matrix for sparse graphs?",
+          options: [
+            "It avoids storing absent edges, saving memory",
+            "It sorts all vertices in O(1) time",
+            "It eliminates the need for graph edges",
+            "It always runs DFS without a stack"
+          ],
+          answer: "It avoids storing absent edges, saving memory"
+        }
+      ];
+
+      /* ========================================================================
+         3. GAME CONFIGURATION & PALETTES
+         ======================================================================== */
+      const TOTAL_CUSTOMERS = 8;
+      const INITIAL_HEARTS = 3;
+      const SCORE_PER_TICKET = 100;
+      const WRONG_ANGER_PENALTY = 22;
+      const ANGER_TICK_MS = 100;
+      const ANGER_INCREMENT_PER_TICK = 0.6; // 6% per second (~16.6s max patience)
+      const FEEDBACK_MS = 850;
+
+      const CUSTOMER_STYLES = [
+        { skin: "#ffd5b5", shirt: "#ff7a8a", hair: "#4a2c40" },
+        { skin: "#f4c29f", shirt: "#4aa8ff", hair: "#2a1d2e" },
+        { skin: "#ffe0c4", shirt: "#56cf88", hair: "#b85c38" },
+        { skin: "#d99b72", shirt: "#ffb020", hair: "#2b1d2e" },
+        { skin: "#f7cba8", shirt: "#a478ff", hair: "#6b3e26" },
+        { skin: "#c6885b", shirt: "#ff8c5a", hair: "#1f1622" },
+        { skin: "#ffe2ca", shirt: "#4dd0c9", hair: "#8a4b2a" },
+        { skin: "#e6b08a", shirt: "#f06ca8", hair: "#3b2342" }
+      ];
+
+      /* ========================================================================
+         4. EXPLICIT GAME STATE OBJECT
+         ======================================================================== */
+      const state = {
+        queue: new CustomerQueue(),
+        current: null,
+        score: 0,
+        sold: 0,
+        lives: INITIAL_HEARTS,
+        running: false,
+        waitingReply: false,
+        qIndex: 0
+      };
+
+      // Internal non-gameplay references (shuffled deck + timers + generation token)
+      let shuffledDeck = [];
+      let currentQuestion = null;
+      let angerTimerId = null;
+      let feedbackTimeoutId = null;
+      let nextCustomerTimeoutId = null;
+      let toastTimeoutId = null;
+      let roundToken = 0;
+
+      /* ========================================================================
+         5. DOM REFERENCES
+         ======================================================================== */
+      const dom = {
+        hudHearts: document.getElementById("hud-hearts"),
+        hudScore: document.getElementById("hud-score"),
+        hudSold: document.getElementById("hud-sold"),
+        hudLine: document.getElementById("hud-line"),
+        queueLine: document.getElementById("queue-line"),
+        queueReadout: document.getElementById("queue-readout"),
+        angerPanel: document.getElementById("front-anger-panel"),
+        angerEmoji: document.getElementById("anger-emoji"),
+        angerName: document.getElementById("front-customer-name"),
+        angerPct: document.getElementById("anger-pct"),
+        angerFill: document.getElementById("anger-fill"),
+        qTopic: document.getElementById("question-topic"),
+        qCounter: document.getElementById("question-counter"),
+        qText: document.getElementById("question-text"),
+        answerButtons: Array.from(document.querySelectorAll(".answer-btn")),
+        toast: document.getElementById("toast"),
+        startOverlay: document.getElementById("start-overlay"),
+        endOverlay: document.getElementById("end-overlay"),
+        endIcon: document.getElementById("end-icon"),
+        endTitle: document.getElementById("end-title"),
+        endSubtitle: document.getElementById("end-subtitle"),
+        endScore: document.getElementById("end-score"),
+        endSold: document.getElementById("end-sold"),
+        endHearts: document.getElementById("end-hearts"),
+        startBtn: document.getElementById("start-btn"),
+        restartBtn: document.getElementById("restart-btn")
+      };
+
+      /* ========================================================================
+         6. UTILITY HELPERS (Fisher-Yates Shuffle, Clamping, Timers)
+         ======================================================================== */
+
+      /** Returns a new shuffled copy of `array` using Fisher-Yates (Knuth) shuffle. */
+      function shuffleArray(array) {
+        const copy = array.slice();
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const temp = copy[i];
+          copy[i] = copy[j];
+          copy[j] = temp;
+        }
+        return copy;
+      }
+
+      /** Clamps anger strictly between 0 and 100. */
+      function clampAnger(val) {
+        return Math.max(0, Math.min(100, val));
+      }
+
+      /** Clears the active anger interval timer safely to prevent ghost timers. */
+      function stopAngerTimer() {
+        if (angerTimerId !== null) {
+          clearInterval(angerTimerId);
+          angerTimerId = null;
+        }
+      }
+
+      /** Clears all pending gameplay timers (interval + timeouts). */
+      function clearAllTimers() {
+        stopAngerTimer();
+        if (feedbackTimeoutId !== null) {
+          clearTimeout(feedbackTimeoutId);
+          feedbackTimeoutId = null;
+        }
+        if (nextCustomerTimeoutId !== null) {
+          clearTimeout(nextCustomerTimeoutId);
+          nextCustomerTimeoutId = null;
+        }
+      }
+
+      /** Displays a floating toast pill with smooth transform + opacity transition. */
+      function showToast(message, variant = "toast-good") {
+        if (toastTimeoutId !== null) {
+          clearTimeout(toastTimeoutId);
+        }
+        dom.toast.textContent = message;
+        dom.toast.className = `toast ${variant} show`;
+        toastTimeoutId = setTimeout(() => {
+          dom.toast.classList.remove("show");
+          toastTimeoutId = null;
+        }, 1250);
+      }
+
+      /* ========================================================================
+         7. RENDERING FUNCTIONS
+         ======================================================================== */
+
+      /** Updates the top HUD pills and live FIFO queue readout. */
+      function updateHUD() {
+        const clampedLives = Math.max(0, state.lives);
+        const remainingInLine = state.queue.length + (state.current ? 1 : 0);
+
+        dom.hudHearts.textContent = `${"❤️".repeat(clampedLives)}${clampedLives === 0 ? "0" : ""}`;
+        dom.hudScore.textContent = String(state.score);
+        dom.hudSold.textContent = `${state.sold}/${TOTAL_CUSTOMERS}`;
+        dom.hudLine.textContent = String(remainingInLine);
+
+        const waitingIds = state.queue.toArray().map((c) => `#${c.id}`);
+        const frontLabel = state.current ? `Serving #${state.current.id} | ` : "";
+        dom.queueReadout.textContent = `${frontLabel}Queue: [${waitingIds.join(", ")}]`;
+      }
+
+      /** Builds the DOM element for a single cartoon customer avatar. */
+      function createCustomerElement(customer, isFront) {
+        const card = document.createElement("div");
+        card.className = "customer-card" + (isFront ? " is-front" : "");
+        card.dataset.id = String(customer.id);
+
+        const tag = document.createElement("div");
+        tag.className = "customer-tag";
+        tag.textContent = isFront ? `FRONT #${customer.id}` : `#${customer.id}`;
+
+        const head = document.createElement("div");
+        head.className = "cust-head";
+        head.style.background = customer.style.skin;
+
+        const hair = document.createElement("div");
+        hair.className = "cust-hair";
+        hair.style.background = customer.style.hair;
+
+        const brows = document.createElement("div");
+        brows.className = "cust-brows";
+        brows.innerHTML = "<span></span><span></span>";
+
+        const eyes = document.createElement("div");
+        eyes.className = "cust-eyes";
+        eyes.innerHTML = "<span></span><span></span>";
+
+        const mouth = document.createElement("div");
+        mouth.className = "cust-mouth";
+
+        head.append(hair, brows, eyes, mouth);
+
+        const body = document.createElement("div");
+        body.className = "cust-body";
+        body.style.background = customer.style.shirt;
+
+        const miniBar = document.createElement("div");
+        miniBar.className = "mini-anger-bar";
+        const miniFill = document.createElement("div");
+        miniFill.className = "mini-anger-fill";
+        miniBar.appendChild(miniFill);
+
+        card.append(tag, head, body, miniBar);
+        return card;
+      }
+
+      /** Renders the front customer + queued customers in strict FIFO left-to-right order. */
+      function renderCustomerLine() {
+        dom.queueLine.innerHTML = "";
+        if (state.current) {
+          dom.queueLine.appendChild(createCustomerElement(state.current, true));
+        }
+        for (const waitingCustomer of state.queue.toArray()) {
+          dom.queueLine.appendChild(createCustomerElement(waitingCustomer, false));
+        }
+        renderAngerUI();
+      }
+
+      /** Updates the front customer's Anger Meter + mini anger bar using transform: scaleX(). */
+      function renderAngerUI() {
+        if (!state.current) {
+          dom.angerPanel.classList.add("is-hidden");
+          return;
+        }
+
+        dom.angerPanel.classList.remove("is-hidden");
+        const anger = clampAnger(state.current.anger);
+        const pct = Math.round(anger);
+        const scale = anger / 100;
+
+        dom.angerName.textContent = `Customer #${state.current.id} Anger`;
+        dom.angerPct.textContent = `${pct}%`;
+        dom.angerFill.style.transform = `scaleX(${scale})`;
+
+        let tier = "";
+        let emoji = "😊";
+        if (anger >= 75) {
+          tier = "danger";
+          emoji = "😡";
+        } else if (anger >= 40) {
+          tier = "warn";
+          emoji = "😤";
+        }
+
+        dom.angerEmoji.textContent = emoji;
+        dom.angerFill.className = `anger-fill ${tier}`.trim();
+
+        const frontEl = dom.queueLine.querySelector(".customer-card.is-front");
+        if (frontEl) {
+          frontEl.classList.remove("mood-warn", "mood-angry");
+          if (tier === "danger") frontEl.classList.add("mood-angry");
+          else if (tier === "warn") frontEl.classList.add("mood-warn");
+
+          const miniFill = frontEl.querySelector(".mini-anger-fill");
+          if (miniFill) {
+            miniFill.style.transform = `scaleX(${scale})`;
+            miniFill.className = `mini-anger-fill ${tier}`.trim();
+          }
+        }
+      }
+
+      /** Renders the current question and 4 Fisher-Yates shuffled answer buttons. */
+      function renderQuestion() {
+        if (!currentQuestion || !state.current) return;
+
+        dom.qTopic.textContent = currentQuestion.topic;
+        dom.qCounter.textContent = `Customer #${state.current.id} of ${TOTAL_CUSTOMERS}`;
+        dom.qText.textContent = currentQuestion.q;
+
+        const shuffledOptions = shuffleArray(currentQuestion.options);
+        dom.answerButtons.forEach((btn, idx) => {
+          btn.classList.remove("is-correct", "is-wrong");
+          btn.disabled = false;
+          btn.dataset.value = shuffledOptions[idx];
+          btn.querySelector(".opt-text").textContent = shuffledOptions[idx];
+        });
+      }
+
+      function setButtonsDisabled(disabled) {
+        dom.answerButtons.forEach((btn) => {
+          btn.disabled = disabled;
+        });
+      }
+
+      /* ========================================================================
+         8. CORE GAMEPLAY LOOP & HANDLERS
+         ======================================================================== */
+
+      /** Draws the next question from the shuffled deck, reshuffling if exhausted. */
+      function drawNextQuestion() {
+        if (state.qIndex >= shuffledDeck.length) {
+          shuffledDeck = shuffleArray(QUESTION_BANK);
+          state.qIndex = 0;
+        }
+        const qObj = shuffledDeck[state.qIndex];
+        state.qIndex += 1;
+        return qObj;
+      }
+
+      /** Starts or restarts the game with 8 enqueued customers and 3 hearts. */
+      function startGame() {
+        clearAllTimers();
+        roundToken += 1;
+
+        state.queue = new CustomerQueue();
+        state.current = null;
+        state.score = 0;
+        state.sold = 0;
+        state.lives = INITIAL_HEARTS;
+        state.running = true;
+        state.waitingReply = false;
+        state.qIndex = 0;
+
+        shuffledDeck = shuffleArray(QUESTION_BANK);
+
+        // Enqueue 8 customers at the REAR of the FIFO queue
+        for (let i = 1; i <= TOTAL_CUSTOMERS; i++) {
+          state.queue.enqueue({
+            id: i,
+            anger: 0,
+            style: CUSTOMER_STYLES[(i - 1) % CUSTOMER_STYLES.length]
+          });
+        }
+
+        dom.startOverlay.classList.add("is-hidden");
+        dom.endOverlay.classList.add("is-hidden");
+
+        serveNextCustomer();
+      }
+
+      /** Dequeues the next FRONT customer or ends the game with a WIN if empty. */
+      function serveNextCustomer() {
+        stopAngerTimer();
+        if (!state.running) return;
+
+        // Graceful empty-queue check: if queue and current are empty -> WIN
+        if (state.queue.isEmpty()) {
+          state.current = null;
+          state.waitingReply = false;
+          updateHUD();
+          renderCustomerLine();
+          endGame(true);
+          return;
+        }
+
+        // Strict FIFO dequeue() using array.shift()
+        state.current = state.queue.dequeue();
+        state.current.anger = 0;
+        currentQuestion = drawNextQuestion();
+        state.waitingReply = true;
+
+        updateHUD();
+        renderCustomerLine();
+        renderQuestion();
+        startAngerTimer();
+      }
+
+      /** Starts the anger interval timer, always clearing any prior timer first. */
+      function startAngerTimer() {
+        stopAngerTimer();
+        const activeToken = roundToken;
+
+        angerTimerId = setInterval(() => {
+          if (!state.running || !state.current || activeToken !== roundToken) {
+            stopAngerTimer();
+            return;
+          }
+
+          state.current.anger = clampAnger(state.current.anger + ANGER_INCREMENT_PER_TICK);
+          renderAngerUI();
+
+          if (state.current.anger >= 100) {
+            handleCustomerLeftAngry();
+          }
+        }, ANGER_TICK_MS);
+      }
+
+      /** Handles player clicking an answer button. Guarded against double-clicks & null current. */
+      function handleAnswerClick(event) {
+        const btn = event.currentTarget;
+        if (!state.running || !state.waitingReply || !state.current) return;
+
+        // Lock input immediately during feedback
+        state.waitingReply = false;
+        setButtonsDisabled(true);
+
+        const chosen = btn.dataset.value;
+        const isCorrect = chosen === currentQuestion.answer;
+        const activeToken = roundToken;
+
+        if (isCorrect) {
+          stopAngerTimer();
+          btn.classList.add("is-correct");
+          state.score += SCORE_PER_TICKET;
+          state.sold += 1;
+          updateHUD();
+          showToast("Correct! +100 ⭐", "toast-good");
+
+          const frontCard = dom.queueLine.querySelector(".customer-card.is-front");
+          if (frontCard) frontCard.classList.add("leaving-happy");
+
+          nextCustomerTimeoutId = setTimeout(() => {
+            if (!state.running || activeToken !== roundToken) return;
+            state.current = null;
+            roundToken += 1;
+            serveNextCustomer();
+          }, 420);
+        } else {
+          // Wrong answer: +22% anger, briefly reveal correct answer, then let player retry
+          btn.classList.add("is-wrong");
+          const correctBtn = dom.answerButtons.find((b) => b.dataset.value === currentQuestion.answer);
+          if (correctBtn) correctBtn.classList.add("is-correct");
+
+          state.current.anger = clampAnger(state.current.anger + WRONG_ANGER_PENALTY);
+          renderAngerUI();
+          showToast(`Wrong! +${WRONG_ANGER_PENALTY}% anger`, "toast-bad");
+
+          if (state.current.anger >= 100) {
+            handleCustomerLeftAngry();
+            return;
+          }
+
+          feedbackTimeoutId = setTimeout(() => {
+            // Abort if customer already left angry or game ended during feedback
+            if (!state.running || !state.current || activeToken !== roundToken) return;
+            dom.answerButtons.forEach((b) => b.classList.remove("is-correct", "is-wrong"));
+            setButtonsDisabled(false);
+            state.waitingReply = true;
+          }, FEEDBACK_MS);
+        }
+      }
+
+      /** Handles a customer hitting 100% anger: loses 1 heart, leaves angry, serves next or Game Over. */
+      function handleCustomerLeftAngry() {
+        if (!state.running || !state.current) return;
+
+        stopAngerTimer();
+        if (feedbackTimeoutId !== null) {
+          clearTimeout(feedbackTimeoutId);
+          feedbackTimeoutId = null;
+        }
+
+        state.waitingReply = false;
+        setButtonsDisabled(true);
+        roundToken += 1;
+        const activeToken = roundToken;
+
+        state.lives = Math.max(0, state.lives - 1);
+        updateHUD();
+        showToast("Customer left angry! -1 ❤️", "toast-angry");
+
+        const frontCard = dom.queueLine.querySelector(".customer-card.is-front");
+        if (frontCard) frontCard.classList.add("leaving-angry");
+
+        nextCustomerTimeoutId = setTimeout(() => {
+          if (!state.running || activeToken !== roundToken) return;
+          state.current = null;
+
+          if (state.lives <= 0) {
+            updateHUD();
+            renderCustomerLine();
+            endGame(false);
+          } else {
+            serveNextCustomer();
+          }
+        }, 460);
+      }
+
+      /** Ends the game cleanly and opens the Win / Game Over overlay. */
+      function endGame(won) {
+        clearAllTimers();
+        state.running = false;
+        state.waitingReply = false;
+        setButtonsDisabled(true);
+
+        if (won) {
+          dom.endIcon.textContent = "🏆🎟️";
+          dom.endTitle.textContent = "You Win! Shift Complete!";
+          dom.endSubtitle.textContent = "Every customer in the FIFO queue was served!";
+        } else {
+          dom.endIcon.textContent = "💔😡";
+          dom.endTitle.textContent = "Game Over!";
+          dom.endSubtitle.textContent = "Too many angry customers left the line!";
+        }
+
+        dom.endScore.textContent = String(state.score);
+        dom.endSold.textContent = `${state.sold}/${TOTAL_CUSTOMERS}`;
+        dom.endHearts.textContent = String(Math.max(0, state.lives));
+
+        dom.endOverlay.classList.remove("is-hidden");
+      }
+
+      /* ========================================================================
+         9. EVENT LISTENERS
+         ======================================================================== */
+      dom.startBtn.addEventListener("click", startGame);
+      dom.restartBtn.addEventListener("click", startGame);
+      dom.answerButtons.forEach((btn) => {
+        btn.addEventListener("click", handleAnswerClick);
+      });
+    })();
+  </script>
+</body>
+</html>
